@@ -12,7 +12,14 @@ Leichtgewichtige Bilder- und Inhalts-Slideshow mit Punkt-Navigation, Pfeil-Navig
 
 Beim Import werden automatisch alle zu diesem Zeitpunkt vorhandenen `.slideshow`-Elemente initialisiert und `slideshow.css` nachgeladen.
 
-> Die Initialisierung läuft einmalig beim Laden des Scripts. Dynamisch später eingefügte `.slideshow`-Elemente (z.B. per Fetch nachgeladen) werden nicht automatisch erkannt.
+> Die Initialisierung läuft einmalig beim Laden des Scripts. Später eingefügte `.slideshow`-Elemente richtet `initSlideshow` ein:
+
+```js
+import { initSlideshow } from './slideshow.js';
+
+const show = initSlideshow(element, { start: 2 });   // beginnt beim dritten Slide
+show.next(); show.prev(); show.goTo(0);
+```
 
 ## Markup
 
