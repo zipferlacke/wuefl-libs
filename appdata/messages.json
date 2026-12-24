@@ -321,6 +321,14 @@
     ],
     "diagramm": [
       {
+        "version": "1.9.1",
+        "date": "2026-12-24",
+        "changes": [
+          "Fix: Nach dem Scrollen stand der Tooltip außerhalb bei Berührung an der falschen Stelle (zu hoch oder unter dem Bildschirm)",
+          "Fix: Der Tooltip machte die Seite größer – am Handy ließ sie sich dann seitlich schieben"
+        ]
+      },
+      {
         "version": "1.9.0",
         "date": "2026-10-28",
         "changes": [
@@ -470,6 +478,13 @@
     ]
   },
   "changelog": [
+    {
+      "version": "2.11.1",
+      "date": "2026-12-24",
+      "changes": [
+        "1. Diagramm 1.9.1: Tooltip außerhalb steht bei Berührung auch nach dem Scrollen richtig und macht die Seite nicht mehr größer"
+      ]
+    },
     {
       "version": "2.11.0",
       "date": "2026-10-29",

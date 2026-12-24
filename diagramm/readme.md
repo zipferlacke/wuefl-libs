@@ -217,8 +217,8 @@ setzt ihn wie früher ins Diagramm) – Kurve und Werte bleiben zugleich sichtba
 3. sonst wie ohne die Option im Diagramm am Rand.
 
 Höher als der freie Platz wird er nicht, der Rest lässt sich scrollen; breiter als der Bildschirm
-auch nicht (die Seite ließe sich sonst seitlich schieben). Er hängt am
-`<body>` (sonst schnitte ihn ein Vorfahr mit `overflow` ab). Im Vollbild gilt das nicht.
+auch nicht. Er hängt in einer festen Ebene am `<body>` (`.dg_tips`) – so schneidet ihn kein Vorfahr
+mit `overflow` ab, und die Seite wird durch ihn nicht größer. Im Vollbild gilt das nicht.
 
 ## Vollbild
 

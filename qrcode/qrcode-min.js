@@ -14,7 +14,7 @@ export default function QRCodes (qrcodeObjs, imagePath, className="qrcode", colo
     // QR-Code Generierung (bei meheren QR-Codes auf einer Seite geht nur der type canvas)
     // =================================
     for(const qrcodeObj of qrcodeObjs){
-        console.log(qrcodeObj.getAttribute("data-content"), qrcodeObj);
+        
         const qrCodeElement = document.createElement('div'); // Create a new DOM element for this QR code
         qrCodeElement.classList.add(`${className}`)
         qrcodeObj.innerHTML ="";
