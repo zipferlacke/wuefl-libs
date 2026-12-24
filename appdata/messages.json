@@ -204,6 +204,13 @@
     ],
     "slideshow": [
       {
+        "version": "1.1.0",
+        "date": "2026-12-24",
+        "changes": [
+          "1. `initSlideshow(element, { start })` exportiert: richtet später eingefügte Slideshows ein, beginnt beim gewünschten Slide und gibt `next`, `prev`, `goTo` zurück"
+        ]
+      },
+      {
         "version": "1.0.1",
         "date": "2026-08-08",
         "changes": [
@@ -311,6 +318,16 @@
       }
     ],
     "qrcode": [
+      {
+        "version": "1.1.0",
+        "date": "2026-12-24",
+        "changes": [
+          "Neu: `styleOptions` – Rundung der Module und Eckmarkierungen stufenlos von 0 bis 1, dazu Rand, Logo-Größe, Logo-Abstand und Fehlerkorrektur",
+          "`QRCodes` gibt je Element eine Instanz zurück – damit lässt sich der Code als PNG oder SVG herunterladen",
+          "Fix: Der Inhalt wird als UTF-8 codiert, `€` und Emojis gingen bisher kaputt",
+          "Demo ist jetzt ein Konfigurator: Inhalt (URL, Text, WLAN, E-Mail, Telefon, Kontakt), Farben, Form und Logo"
+        ]
+      },
       {
         "version": "1.0.0",
         "date": "2026-06-25",
@@ -478,6 +495,20 @@
     ]
   },
   "changelog": [
+    {
+      "version": "2.13.0",
+      "date": "2026-12-24",
+      "changes": [
+        "1. QR-Code 1.1.0: Rundung stufenlos, Rand, Logo-Größe und Fehlerkorrektur einstellbar, Download als PNG oder SVG, Demo als Konfigurator"
+      ]
+    },
+    {
+      "version": "2.12.0",
+      "date": "2026-12-24",
+      "changes": [
+        "1. Slideshow 1.1.0: `initSlideshow` für später eingefügte Slideshows"
+      ]
+    },
     {
       "version": "2.11.1",
       "date": "2026-12-24",

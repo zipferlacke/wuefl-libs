@@ -11,7 +11,14 @@ function initAll() {
     document.querySelectorAll('.slideshow').forEach(el => initSlideshow(el));
 }
 
-function initSlideshow(slideshow) {
+/**
+ * Eine Slideshow einrichten, die erst nach dem Laden der Seite entstanden ist.
+ * @param {HTMLElement} slideshow    .slideshow mit ihren .slide
+ * @param {Object}      [options]
+ * @param {number}      [options.start=0]  Slide, der zuerst zu sehen ist
+ * @returns {{ next: Function, prev: Function, goTo: Function }|undefined}
+ */
+export function initSlideshow(slideshow, { start = 0 } = {}) {
     const slides = Array.from(slideshow.querySelectorAll('.slide'));
     if (slides.length === 0) return;
 
@@ -81,8 +88,16 @@ function initSlideshow(slideshow) {
         dot.addEventListener('click', () => resetTimer());
     });
 
+    if (start) goTo(start);
+
     // Autoplay starten
     if (autoplayMs) startTimer();
+
+    return {
+        next: () => { resetTimer(); goTo(current + 1); },
+        prev: () => { resetTimer(); goTo(current - 1); },
+        goTo: (index) => { resetTimer(); goTo(index); },
+    };
 
     function goTo(index) {
         // Endlos durchlaufen
