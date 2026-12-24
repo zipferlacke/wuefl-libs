@@ -657,10 +657,37 @@ export function buildOption(reihen, achsen, start, end, raster, cfg, host, zusta
  *   3. sonst wie bisher im Diagramm am Rand
  *
  * Höher als der freie Platz wird er nicht – der Rest lässt sich scrollen (dafür `enterable`), breiter als der
- * Bildschirm auch nicht (die Seite ließe sich sonst seitlich schieben). Er hängt am <body>, sonst schnitte ihn ein
- * Vorfahr mit `overflow` ab.
+ * Bildschirm auch nicht. Er hängt in einer eigenen Ebene am <body> (tipEbene), sonst schnitte ihn ein Vorfahr mit
+ * `overflow` ab.
  */
 const TIP_ABSTAND = 6, TIP_MIN = 60;
+
+/**
+ * Ebene für die Tooltips aller Diagramme: fest über dem Bildschirm, für Zeiger durchlässig. Was über ihren Rand ragt
+ * – auch ein ausgeblendeter Tooltip –, wird abgeschnitten und macht die Seite nicht größer. Am Handy ließe sich die
+ * ganze Seite sonst schieben, auch bei `overflow: hidden`.
+ */
+function tipEbene() {
+  let ebene = document.querySelector('body > .dg_tips');
+  if (!ebene) {
+    ebene = document.createElement('div');
+    ebene.className = 'dg_tips';
+    ebene.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:9999998;';
+    document.body.append(ebene);
+  }
+  return ebene;
+}
+
+/**
+ * ECharts rechnet die Lage mit gemerkten Koordinaten der Zeichenfläche um. Hin- und Rückrichtung teilen sich einen
+ * Merker: Nach dem Scrollen erneuert ihn eine Berührung nur für die eine, die andere gilt dann weiter mit dem alten
+ * Stand, und der Tooltip steht um die gescrollte Strecke daneben. Ohne Merker rechnet ECharts neu.
+ */
+function lageNeu(host) {
+  const merker = host.querySelector('.dg_canvas')?.firstElementChild?.___zrEVENTSAVED;
+  if (merker) merker.srcCoords = null;
+}
+
 function tipDraussen(host, around) {
   // Kasten, der frei bleibt: das Diagramm samt `tooltip_around` (Elemente daneben, etwa eigene Umschalter darüber)
   const kasten = () => {
@@ -676,11 +703,12 @@ function tipDraussen(host, around) {
   };
   return {
     confine: false,
-    appendTo: () => document.body,
+    appendTo: tipEbene,
     enterable: true,
-    // Nie breiter als der Bildschirm – sonst ließe sich die ganze Seite seitlich schieben
+    // Nie breiter als der Bildschirm
     extraCssText: `overflow-y:auto;overscroll-behavior:contain;max-width:calc(100vw - ${2 * TIP_ABSTAND}px);box-sizing:border-box;white-space:normal;`,
     position: (punkt, params, dom, rect, groesse) => {
+      lageNeu(host);
       // Platz rund um den ganzen Kasten (Kopf, Chips, Legende) – die Lage selbst rechnet ECharts ab der Zeichenfläche
       const r = kasten();
       const c = (host.querySelector('.dg_canvas') ?? host).getBoundingClientRect();
