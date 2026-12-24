@@ -1,21 +1,411 @@
-<div class="card">
-  <div class="card-head"><div class="dots"><span></span><span></span><span></span></div><span>Live-Generator</span></div>
-  <div class="card-body" style="display:flex; flex-direction:column; gap:1rem;">
-    <input type="text" id="qr-input" value="https://wuefl.de" style="font-family:var(--mono); font-size:.85rem; padding:.5rem .75rem; border:1px solid var(--line); border-radius:6px;">
-    <div id="qr-target" data-content="https://wuefl.de" style="width:200px; height:200px;"></div>
+<style>
+  .qr-demo {
+    margin-bottom: 1.5rem;
+
+    & .qr-layout {
+      display:               grid;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap:                   1.75rem;
+      align-items:           start;
+    }
+    & .qr-controls { display: grid; gap: 1.5rem; }
+    & fieldset     { border: 0; min-width: 0; display: grid; gap: .75rem; }
+    & legend {
+      width:         100%;
+      padding:       0 0 .35rem;
+      margin-bottom: .75rem;
+      border-bottom: 1px solid var(--line);
+      font-size:     .9rem;
+      font-weight:   600;
+    }
+
+    & label {
+      display:        grid;
+      gap:            .3rem;
+      margin:         0;
+      font-family:    var(--sans);
+      font-size:      .82rem;
+      letter-spacing: 0;
+      text-transform: none;
+      color:          var(--ink-2);
+    }
+    & label.qr-check { display: flex; align-items: center; gap: .5rem; }
+    & label > span   { display: flex; justify-content: space-between; }
+    & output         { font-family: var(--mono); font-size: .75rem; }
+
+    & :is(input:not([type=range], [type=color], [type=checkbox]), select, textarea) {
+      width:         100%;
+      padding:       .5rem .65rem;
+      border:        1px solid var(--line);
+      border-radius: 6px;
+      background:    var(--paper);
+      color:         var(--ink);
+      font:          inherit;
+      font-size:     .88rem;
+    }
+    & textarea          { min-height: 5rem; resize: vertical; }
+    & input[type=range] { width: 100%; accent-color: var(--accent); }
+    & input[type=color] {
+      width:         100%;
+      height:        2.2rem;
+      padding:       3px;
+      border:        1px solid var(--line);
+      border-radius: 6px;
+      background:    var(--paper);
+      cursor:        pointer;
+    }
+    & input[type=checkbox] { accent-color: var(--accent); }
+    & :is(input, select, textarea, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    & .qr-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .75rem; }
+    & [data-fields] { display: grid; gap: .75rem; }
+    & [hidden] { display: none; }
+
+    & .qr-preview { position: sticky; top: 5rem; display: grid; gap: .75rem; }
+    & #qr-target {
+      width:         100%;
+      aspect-ratio:  1;
+      border:        1px solid var(--line);
+      border-radius: 8px;
+      overflow:      hidden;
+
+      & > div    { height: 100%; }
+      & canvas   { display: block; }
+      /* Schachbrett, damit ein transparenter Hintergrund erkennbar ist */
+      &.is-transparent { background: repeating-conic-gradient(#d4d4d8 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+    }
+    & .qr-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+    & .qr-hint {
+      margin:        0;
+      padding:       .5rem .75rem;
+      border-left:   3px solid #f59e0b;
+      background:    var(--row-alt);
+      font-size:     .8rem;
+      line-height:   1.5;
+    }
+    & details { margin-top: 1.5rem; }
+    & summary { cursor: pointer; font-size: .85rem; color: var(--ink-2); }
+    & pre     { margin-bottom: .75rem; }
+  }
+  @media (max-width: 680px) {
+    .qr-demo .qr-layout  { grid-template-columns: minmax(0, 1fr); }
+    .qr-demo .qr-preview { position: static; order: -1; width: min(100%, 300px); margin-inline: auto; }
+  }
+</style>
+
+<div class="card qr-demo">
+  <div class="card-head"><div class="dots"><span></span><span></span><span></span></div><span>Konfigurator</span></div>
+  <div class="card-body">
+    <div class="qr-layout">
+      <form class="qr-controls" id="qr-form">
+
+        <fieldset>
+          <legend>Inhalt</legend>
+          <label>Art
+            <select name="type">
+              <option value="url">URL</option>
+              <option value="text">Text</option>
+              <option value="wifi">WLAN</option>
+              <option value="mail">E-Mail</option>
+              <option value="tel">Telefon</option>
+              <option value="contact">Kontakt</option>
+            </select>
+          </label>
+
+          <div data-fields="url">
+            <label>Adresse <input name="url" type="text" inputmode="url" value="https://wuefl.de"></label>
+          </div>
+          <div data-fields="text" hidden>
+            <label>Text <textarea name="text">Hallo Welt</textarea></label>
+          </div>
+          <div data-fields="wifi" hidden>
+            <label>Netzwerkname <input name="ssid" autocomplete="off"></label>
+            <label>Passwort <input name="wifiPass" autocomplete="off"></label>
+            <label>Verschlüsselung
+              <select name="wifiEnc">
+                <option value="WPA">WPA / WPA2 / WPA3</option>
+                <option value="WEP">WEP</option>
+                <option value="nopass">Keine</option>
+              </select>
+            </label>
+            <label class="qr-check"><input type="checkbox" name="wifiHidden"> Netzwerk ist versteckt</label>
+          </div>
+          <div data-fields="mail" hidden>
+            <label>Empfänger <input name="mailTo" inputmode="email" autocomplete="off"></label>
+            <label>Betreff <input name="mailSubject"></label>
+            <label>Nachricht <textarea name="mailBody"></textarea></label>
+          </div>
+          <div data-fields="tel" hidden>
+            <label>Telefonnummer <input name="tel" inputmode="tel" autocomplete="off" placeholder="+49 …"></label>
+          </div>
+          <div data-fields="contact" hidden>
+            <div class="qr-row">
+              <label>Vorname <input name="firstName" autocomplete="off"></label>
+              <label>Nachname <input name="lastName" autocomplete="off"></label>
+            </div>
+            <label>Firma <input name="org" autocomplete="off"></label>
+            <label>Telefon <input name="contactTel" inputmode="tel" autocomplete="off"></label>
+            <label>E-Mail <input name="contactMail" inputmode="email" autocomplete="off"></label>
+            <label>Website <input name="contactUrl" inputmode="url" autocomplete="off"></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Form</legend>
+          <label>Stil der Module
+            <select name="dotStyle">
+              <option value="">Stufenlos gerundet</option>
+              <option value="dots">Einzelne Punkte</option>
+              <option value="classy">Classy</option>
+              <option value="classy-rounded">Classy, stark gerundet</option>
+            </select>
+          </label>
+          <label id="qr-rounding"><span>Rundung der Module <output></output></span>
+            <input type="range" name="dots" min="0" max="100" value="60"></label>
+          <label><span>Rundung der Eckrahmen <output></output></span>
+            <input type="range" name="cornersSquare" min="0" max="100" value="70"></label>
+          <label><span>Rundung der Eckpunkte <output></output></span>
+            <input type="range" name="cornersDot" min="0" max="100" value="70"></label>
+          <label><span>Rand <output data-unit=" px"></output></span>
+            <input type="range" name="margin" min="0" max="100" step="5" value="40"></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Farben</legend>
+          <div class="qr-row">
+            <label>Module <input type="color" name="colorDots" value="#18181b"></label>
+            <label>Eckrahmen <input type="color" name="colorSquare" value="#1d4ed8"></label>
+            <label>Eckpunkte <input type="color" name="colorDot" value="#1d4ed8"></label>
+            <label>Hintergrund <input type="color" name="colorBg" value="#ffffff"></label>
+          </div>
+          <label class="qr-check"><input type="checkbox" name="transparent"> Hintergrund transparent</label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Logo</legend>
+          <label>Bild auswählen (bleibt in deinem Browser) <input type="file" name="logo" accept="image/*"></label>
+          <div id="qr-logo-options" data-fields hidden>
+            <label><span>Größe <output></output></span>
+              <input type="range" name="logoSize" min="10" max="60" value="40"></label>
+            <label><span>Abstand <output data-unit=" px"></output></span>
+              <input type="range" name="logoMargin" min="0" max="30" value="8"></label>
+            <div><button type="button" class="btn-dl outline" id="qr-logo-remove">Logo entfernen</button></div>
+          </div>
+          <label>Fehlerkorrektur
+            <select name="errorCorrection">
+              <option value="L">L – 7 %</option>
+              <option value="M">M – 15 %</option>
+              <option value="Q" selected>Q – 25 %</option>
+              <option value="H">H – 30 %, mit Logo empfohlen</option>
+            </select>
+          </label>
+        </fieldset>
+      </form>
+
+      <div class="qr-preview">
+        <div id="qr-target"></div>
+        <div id="qr-hint" class="qr-hint" role="status" hidden></div>
+        <div class="qr-actions">
+          <button type="button" class="btn-dl" data-download="png">PNG laden</button>
+          <button type="button" class="btn-dl outline" data-download="svg">SVG laden</button>
+        </div>
+      </div>
+    </div>
+
+    <details>
+      <summary>Code für diese Einstellungen</summary>
+      <pre><code id="qr-code"></code></pre>
+      <button type="button" class="btn-dl outline" id="qr-copy">Code kopieren</button>
+    </details>
   </div>
 </div>
 
 <script type="module">
 import QRCodes from './qrcode-min.js';
 
-const target = document.getElementById('qr-target');
+const $      = id => document.getElementById(id);
+const form   = $('qr-form');
+const field  = form.elements;
+const target = $('qr-target');
 
-function render() {
-  target.dataset.content = document.getElementById('qr-input').value || ' ';
-  QRCodes([target]);
+let logo = null;   // { name, url } – url ist eine Data-URL
+let logoError = '';
+let qr   = null;
+
+// ── Inhalt ──────────────────────────────────────────────────────────────────
+const val = name => field[name].value.trim();
+const escWifi  = s => s.replace(/([\\;,:"])/g, '\\$1');
+const escVcard = s => s.replace(/([\\;,])/g, '\\$1').replace(/\r?\n/g, '\\n');
+
+const content = {
+  url:  () => val('url'),
+  text: () => field.text.value,
+  wifi: () => {
+    if (!field.ssid.value) return '';
+    const enc = field.wifiEnc.value;
+    return `WIFI:T:${enc};S:${escWifi(field.ssid.value)};`
+      + (enc === 'nopass' ? '' : `P:${escWifi(field.wifiPass.value)};`)
+      + (field.wifiHidden.checked ? 'H:true;' : '') + ';';
+  },
+  mail: () => {
+    if (!val('mailTo')) return '';
+    const query = [['subject', val('mailSubject')], ['body', field.mailBody.value]]
+      .filter(([, v]) => v)
+      .map(([k, v]) => `${k}=${encodeURIComponent(v.replace(/\r?\n/g, '\r\n'))}`)
+      .join('&');
+    return `mailto:${val('mailTo')}${query && '?' + query}`;
+  },
+  tel: () => val('tel') && `tel:${val('tel').replace(/[^\d+*#]/g, '')}`,
+  contact: () => {
+    const first = val('firstName'), last = val('lastName'), org = val('org');
+    const name = [first, last].filter(Boolean).join(' ') || org;
+    if (!name) return '';
+    return [
+      'BEGIN:VCARD', 'VERSION:3.0',
+      `N:${escVcard(last)};${escVcard(first)};;;`,
+      `FN:${escVcard(name)}`,
+      org                && `ORG:${escVcard(org)}`,
+      val('contactTel')  && `TEL:${val('contactTel')}`,
+      val('contactMail') && `EMAIL:${val('contactMail')}`,
+      val('contactUrl')  && `URL:${val('contactUrl')}`,
+      'END:VCARD',
+    ].filter(Boolean).join('\r\n');
+  },
+};
+
+// ── Lesbarkeit ──────────────────────────────────────────────────────────────
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+  });
+  return .2126 * r + .7152 * g + .0722 * b;
 }
-render();
 
-document.getElementById('qr-input').addEventListener('input', render);
+function colorHint() {
+  if (field.transparent.checked) return 'Transparent: Der Code braucht später einen hellen, ruhigen Untergrund.';
+  const bg = luminance(field.colorBg.value);
+  const fg = ['colorDots', 'colorSquare', 'colorDot'].map(n => luminance(field[n].value));
+  if (fg.some(l => l > bg)) return 'Helle Zeichen auf dunklem Grund: Manche Scanner lesen das nicht.';
+  if (fg.some(l => (bg + .05) / (l + .05) < 3)) return 'Wenig Kontrast: Der Code könnte schwer lesbar sein.';
+  return '';
+}
+
+function showHint(text) {
+  $('qr-hint').textContent = text;
+  $('qr-hint').hidden = !text;
+}
+
+// ── Zeichnen ────────────────────────────────────────────────────────────────
+function render() {
+  const type = field.type.value;
+  form.querySelectorAll('[data-fields]:not(#qr-logo-options)').forEach(el => { el.hidden = el.dataset.fields !== type; });
+  form.querySelectorAll('input[type=range]').forEach(el => {
+    const out = el.parentElement.querySelector('output');
+    out.textContent = el.value + (out.dataset.unit ?? ' %');
+  });
+  $('qr-rounding').hidden = field.dotStyle.value !== '';
+  $('qr-logo-options').hidden = !logo;
+  target.classList.toggle('is-transparent', field.transparent.checked);
+
+  const colors = {
+    dots:          field.colorDots.value,
+    cornersSquare: field.colorSquare.value,
+    cornersDot:    field.colorDot.value,
+    background:    field.transparent.checked ? 'transparent' : field.colorBg.value,
+  };
+  const style = {
+    dots:            field.dotStyle.value || field.dots.value / 100,
+    cornersSquare:   field.cornersSquare.value / 100,
+    cornersDot:      field.cornersDot.value / 100,
+    margin:          Number(field.margin.value),
+    errorCorrection: field.errorCorrection.value,
+    ...(logo && { logoSize: field.logoSize.value / 100, logoMargin: Number(field.logoMargin.value) }),
+  };
+
+  const data = content[type]();
+  target.dataset.content = data;
+  let hint = logoError || colorHint();
+  qr = null;
+  if (!data) {
+    target.replaceChildren();
+    hint = 'Trag links etwas ein, dann erscheint hier der QR-Code.';
+  } else {
+    try {
+      [qr] = QRCodes([target], logo?.url, 'qrcode', colors, style);
+    } catch {
+      target.replaceChildren();
+      hint = 'Der Inhalt ist zu lang. Kürze ihn oder wähle eine niedrigere Fehlerkorrektur.';
+    }
+  }
+  showHint(hint);
+  document.querySelectorAll('[data-download]').forEach(btn => { btn.disabled = !qr; });
+
+  $('qr-code').textContent =
+`import QRCodes from './qrcode-min.js';
+
+const element = document.querySelector('.qrcode-target');
+element.dataset.content = ${JSON.stringify(data)};
+
+QRCodes([element], ${logo ? JSON.stringify(logo.name) : 'undefined'}, 'qrcode',
+  ${JSON.stringify(colors, null, 2).replace(/\n/g, '\n  ')},
+  ${JSON.stringify(style, null, 2).replace(/\n/g, '\n  ')}
+);`;
+}
+
+// ── Logo ────────────────────────────────────────────────────────────────────
+// Erst prüfen, ob sich das Bild laden lässt – sonst bliebe der QR-Code leer.
+async function loadLogo(file) {
+  const url = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload  = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  if (!img.naturalWidth || !img.naturalHeight) throw new Error('Bild ohne Abmessungen');
+  return { name: file.name, url };
+}
+
+field.logo.addEventListener('change', async () => {
+  const file = field.logo.files[0];
+  if (!file) return;
+  try {
+    const loaded = await loadLogo(file);
+    if (field.logo.files[0] !== file) return;   // inzwischen anderes Bild gewählt
+    logo = loaded;
+    logoError = '';
+    field.errorCorrection.value = 'H';
+  } catch {
+    logo = null;
+    logoError = 'Das Bild lässt sich nicht laden. Nimm ein PNG, JPG oder ein SVG mit Breite und Höhe.';
+  }
+  render();
+});
+
+$('qr-logo-remove').addEventListener('click', () => {
+  logo = null;
+  field.logo.value = '';
+  render();
+});
+
+// ── Bedienung ───────────────────────────────────────────────────────────────
+form.addEventListener('input', e => { if (e.target !== field.logo) render(); });
+form.addEventListener('submit', e => e.preventDefault());
+
+document.querySelectorAll('[data-download]').forEach(btn => btn.addEventListener('click', () => {
+  qr?.download({ name: 'qrcode', extension: btn.dataset.download });
+}));
+
+$('qr-copy').addEventListener('click', async () => {
+  let text = 'Kopiert';
+  try { await navigator.clipboard.writeText($('qr-code').textContent); }
+  catch { text = 'Kopieren nicht möglich'; }
+  $('qr-copy').textContent = text;
+  setTimeout(() => { $('qr-copy').textContent = 'Code kopieren'; }, 1500);
+});
+
+render();
 </script>
