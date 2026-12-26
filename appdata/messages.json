@@ -338,6 +338,16 @@
     ],
     "diagramm": [
       {
+        "version": "1.10.0",
+        "date": "2026-12-27",
+        "changes": [
+          "1. `legend.style: 'chips'`: Legende als farbige Schalter mit Symbol (`series.icon`), auch im Vollbild; `min_visible`, Ereignis `dg:legend`, `series.hidden`",
+          "2. `chips_position` (`head`, `top`, `bottom`) und `chips_layout: 'series'`: je Kurve eine Zeile, die mit ihr ausgeblendet wird; Chips mit fertigem `text` und `title`",
+          "3. Tooltip: immer alle sichtbaren Kurven, Werte zwischen zwei Punkten gerechnet; `format` je Reihe und Achse, `tooltip_note`",
+          "4. Fix: Der Tooltip blieb nach dem Tippen stehen, auch auf der nächsten Seite – jetzt weg beim Tippen daneben und beim Seitenwechsel, dazu `hideTooltip()`"
+        ]
+      },
+      {
         "version": "1.9.1",
         "date": "2026-12-24",
         "changes": [
@@ -495,6 +505,13 @@
     ]
   },
   "changelog": [
+    {
+      "version": "2.14.0",
+      "date": "2026-12-27",
+      "changes": [
+        "1. Diagramm 1.10.0: Legende als Chips, Werte je Kurve über oder unter dem Diagramm; der Tooltip zeigt immer alle sichtbaren Kurven und geht beim Tippen daneben weg"
+      ]
+    },
     {
       "version": "2.13.0",
       "date": "2026-12-24",

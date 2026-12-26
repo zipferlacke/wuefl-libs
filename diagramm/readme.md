@@ -88,7 +88,10 @@ d.setConfig(yamlText);
   type: 'line',                 // Vorgabe für alle Reihen
   bar_overlap: false,           // Balken nebeneinander statt übereinander
   y_axes: [{ unit: 'kWh', min: 0, max: 50 }],
-  legend: { position: 'top-right', hidden: false },
+  legend: { position: 'top-right', hidden: false, style: undefined, min_visible: 0 },   // style: 'chips'
+  chips_position: 'head',       // 'head' neben dem Titel, 'top' / 'bottom' über bzw. unter der Zeichenfläche
+  chips_layout: undefined,      // 'series': je Reihe eine Zeile mit ihrem Symbol (ohne Position: unten)
+  tooltip_note: undefined,      // (x) => Text rechts neben dem Kopf des Tooltips
   zoom: undefined,              // true immer, false nie, 'fullscreen' nur im Vollbild, sonst nach Klick
   tooltip_outside: true,        // Tooltip außerhalb – über/unter dem Diagramm, sonst daneben; false: im Diagramm
   tooltip_around: el,           // Element(e) daneben, die der Tooltip außerhalb auch frei lässt (Element, Liste, Funktion)
@@ -130,11 +133,27 @@ d.setConfig(yamlText);
 | `data` | fertige Punkte `[[ms, wert], …]` statt einer Abfrage |
 | `background` | hinter die anderen Reihen legen |
 | `decimals` | Nachkommastellen im Tooltip (Vorgabe 2) |
+| `format` | `(wert) => Text` für den Tooltip, mit Einheit – auch in `y_axes` für die Beschriftung der Achse |
+| `icon` | Markup vor dem Namen in der Chip-Legende und vor der Zeile mit den Chips |
+| `hidden` | `true`: anfangs ausgeblendet, in der Legende steht sie |
+
+### `legend`
+
+Ein Tipp auf einen Eintrag blendet die Reihe aus und wieder ein – auch im Vollbild. Ohne Angabe ist es ein farbiger
+Punkt mit Namen oben rechts. Mit `style: 'chips'` sind es Chips in der Farbe der Kurve, mit dem `icon` der Reihe, oben
+links; im Vollbild in einer Zeile zum Wischen. `min_visible: 1` lässt mindestens eine Kurve stehen.
+
+Nach jedem Umschalten meldet das Diagramm `dg:legend` am Host-Element, etwa um die Auswahl zu merken:
+
+```js
+box.addEventListener('dg:legend', (e) => merken(e.detail.visible));   // { name, key, on, visible: [Namen] }
+```
 
 ### `chips`
 
 Beliebig viele. Jeder fasst den ganzen Zeitraum in einer Zahl zusammen und steht
-immer oben rechts – auch im Vollbild.
+oben rechts – auch im Vollbild. `chips_position` stellt sie über oder unter die
+Zeichenfläche.
 
 ```js
 chips: [
@@ -159,7 +178,19 @@ UTF-8-Zeichen, als Icon-Schrift oder als eigenes Element. Ein zusätzliches Feld
 gibt es bewusst nicht. Was dort hineingeht, schreibt die Konfiguration; käme es aus den
 Daten, müsste der Aufrufer es vorher entschärfen.
 
-Ohne eigene `color` trägt der Chip die Farbe seiner Reihe.
+Ohne eigene `color` trägt der Chip die Farbe seiner Reihe. `text` statt `value` zeigt einen fertigen Text
+(„5:33 /km“), `title` erklärt den Chip beim Zeigen.
+
+Bei mehreren Kurven hilft `chips_layout: 'series'`: je Kurve eine Zeile mit ihrem Symbol, darin ihre Chips (`key`).
+Wird die Kurve ausgeblendet, geht ihre Zeile mit.
+
+```js
+d.setConfig({
+  legend: { style: 'chips', min_visible: 1 }, chips_layout: 'series',
+  series: [{ key: 'puls', name: 'Puls', icon: '♥', color: 'crimson', data: […] }, …],
+  chips: [{ key: 'puls', label: 'Ø', value: 134, unit: 'bpm', decimals: 0 }, …],
+});
+```
 
 ## Werte-Achse statt Zeit
 
@@ -180,6 +211,7 @@ d.setConfig({
 | `type` | `value` schaltet um, sonst bleibt es eine Zeitachse |
 | `unit` | hängt an Achse und Tooltip |
 | `decimals` | Nachkommastellen für Achse und Tooltip-Kopf (ohne Angabe: Achse 1, Tooltip 2) |
+| `tooltip_decimals` | eigene Nachkommastellen für den Tooltip-Kopf |
 | `min` `max` | feste Grenzen; ohne sie reicht die Achse über alle Punkte |
 | `grid` | senkrechte Gitterlinien |
 
@@ -203,6 +235,13 @@ sonst bleibt auf dem Handy jede Wischbewegung im Diagramm hängen, statt die Sei
 scrollen. Das scharfe Diagramm bekommt die Klasse `dg_aktiv`. Im Vollbild ist es
 sofort aktiv. `zoom: true` schaltet es immer an, `zoom: false` ganz ab,
 `zoom: 'fullscreen'` lässt es nur im Vollbild zu.
+
+## Tooltip
+
+Er zeigt immer **alle sichtbaren Reihen** an der Stelle, auch wenn sie ihre Punkte woanders haben: auf der Werte-Achse
+wird zwischen den Nachbarn gerechnet, auf der Zeitachse gilt der Topf. Er verschwindet beim Tippen neben das Diagramm,
+beim Seitenwechsel (`popstate`, `hashchange`) und wenn das Diagramm aus der Seite genommen wird; von Hand mit
+`d.hideTooltip()` (der Renderer braucht dafür `hideTip`).
 
 ## Tooltip außerhalb
 

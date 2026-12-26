@@ -65,6 +65,7 @@
   <div class="karte" id="d1"></div>
   <div class="karte" id="d2"></div>
   <div class="karte breit" id="d3"></div>
+  <div class="karte breit" id="d4"></div>
 </div>
 
 <details>
@@ -177,6 +178,27 @@ const d1 = new Diagramm(document.getElementById('d1'), { renderer: renderer(), s
 const d2 = new Diagramm(document.getElementById('d2'), { renderer: renderer(), source: quelle });
 const d3 = new Diagramm(document.getElementById('d3'), { renderer: renderer(), source: quelle });
 d1.setConfig(cfg1); d2.setConfig(cfg2); d3.setConfig(cfg3);
+
+// Mehrere Kurven über die Strecke: Legende als Chips, Werte je Kurve unter dem Diagramm.
+// Die Punkte liegen absichtlich an verschiedenen Stellen – der Tooltip zeigt trotzdem alle.
+const strecke = (n, f) => Array.from({ length: n }, (_, i) => [i / (n - 1) * 12, f(i / (n - 1))]);
+const d4 = new Diagramm(document.getElementById('d4'), { renderer: renderer() });
+d4.setConfig({
+  title: 'Abendrunde',
+  legend: { style: 'chips', min_visible: 1 },
+  chips_layout: 'series',
+  x_axis: { type: 'value', unit: 'km' },
+  y_axes: [{ unit: 'm' }, { unit: 'bpm' }],
+  series: [
+    { key: 'hoehe', name: 'Höhe', icon: '⛰', unit: 'm', color: '#2b9348', fill: 'gradient', decimals: 0, data: strecke(90, (x) => 170 + 60 * Math.sin(x * 6)) },
+    { key: 'puls', name: 'Puls', icon: '♥', unit: 'bpm', color: '#e03131', y_axis: 1, decimals: 0, data: strecke(37, (x) => 120 + 40 * (1 - Math.exp(-x * 5))) },
+  ],
+  chips: [
+    { key: 'hoehe', label: '↗', title: 'Anstieg', value: 134, unit: 'm', decimals: 0 },
+    { key: 'hoehe', label: '↘', title: 'Abstieg', value: 128, unit: 'm', decimals: 0 },
+    { key: 'puls', label: 'Ø', title: 'Durchschnitt', value: 151, unit: 'bpm', decimals: 0 },
+  ],
+});
 
 document.getElementById('json').value = JSON.stringify(cfg3, null, 2);
 

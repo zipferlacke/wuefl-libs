@@ -9,12 +9,13 @@
  *   resize(griff)        Größe neu messen (nach Vollbild, Layoutwechsel …)
  *   destroy(griff)       aufräumen
  *
- * Drei weitere sind freiwillig; fehlen sie, entfällt nur die jeweilige
+ * Vier weitere sind freiwillig; fehlen sie, entfällt nur die jeweilige
  * Zusatzfunktion:
  *
  *   on(griff, name, cb)  Ereignisse melden – für das Fenster der Übersicht
  *   link(griff, gruppe)  mehrere Diagramme koppeln – geteilte X-Achse
  *   instance(griff)      die Zeicheninstanz selbst, für Feinarbeit
+ *   hideTip(griff)       Tooltip und Fadenkreuz ausblenden
  *
  * Dieser hier spricht direkt mit ECharts. ECharts wird nicht mitgeliefert,
  * sondern übergeben – so bleibt das Paket klein und jedes Projekt benutzt die
@@ -72,6 +73,12 @@ export function echartsRenderer(echarts, opts = {}) {
       if (!gruppe || griff.chart.group === gruppe) return;
       griff.chart.group = gruppe;
       echarts.connect(gruppe);
+    },
+
+    hideTip(griff) {
+      if (griff.chart.isDisposed?.()) return;
+      griff.chart.dispatchAction({ type: 'hideTip' });
+      griff.chart.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });
     },
 
     instance(griff) {
