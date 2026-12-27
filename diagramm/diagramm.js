@@ -615,7 +615,7 @@ export function buildOption(reihen, achsen, start, end, raster, cfg, host, zusta
       position: i === 1 ? 'right' : 'left',
       nameLocation: 'end', nameGap: 12,
       nameTextStyle: { color: textFarbe, align: i === 1 ? 'right' : 'left', padding: [0, 0, 0, 0] },
-      axisLabel: { color: textFarbe },
+      axisLabel: { color: textFarbe, ...(typeof ax.format === 'function' ? { formatter: (v) => ax.format(v) } : {}) },
       splitLine: { show: i === 0, lineStyle: { color: gitterFarbe } },
     })),
     // Zoomen und Schieben per Geste erst nach einem Klick ins Diagramm –
@@ -641,7 +641,7 @@ export function buildOption(reihen, achsen, start, end, raster, cfg, host, zusta
             punkt[1] > h / 2 ? 0 : Math.max(0, h - kh)];
         },
       }),
-      formatter: (params) => tooltip(params, reihen, raster, achsen, xWert),
+      formatter: (params) => tooltip(params, reihen, raster, achsen, xWert, cfg),
     },
     series,
   };
@@ -775,14 +775,35 @@ function zeitFormat(raster, ueberJahre) {
   return (v) => new Date(v).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 }
 
-/** Tooltip mit Zeitspanne des Topfs und Summe darunter. */
-function tooltip(params, reihen, raster, achsen, xWert = null) {
+/**
+ * Wert einer Reihe an der Stelle x.
+ *
+ * ECharts meldet im Tooltip nur die Reihen, die genau dort einen Punkt haben, wo der nächste liegt. Haben Höhe, Puls und
+ * Tempo ihre Punkte an verschiedenen Stellen, fehlten mal die einen, mal die anderen. Darum hier selbst abgelesen:
+ * auf der Werte-Achse zwischen den beiden Nachbarn gerechnet, auf der Zeitachse gilt der Topf, in dem x liegt.
+ */
+export function valueAt(punkte, x, topfMs = null) {
+  const n = punkte?.length ?? 0;
+  if (!n || !Number.isFinite(x) || x < punkte[0][0]) return null;
+  let lo = 0, hi = n - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (punkte[m][0] <= x) lo = m; else hi = m - 1; }
+  const [x0, y0] = punkte[lo];
+  if (x0 === x) return y0 ?? null;
+  if (topfMs !== null) return x - x0 < topfMs ? y0 ?? null : null;
+  const next = punkte[lo + 1];
+  if (!next || y0 === null || y0 === undefined || next[1] === null || next[1] === undefined) return null;
+  return y0 + ((next[1] - y0) * (x - x0)) / (next[0] - x0);
+}
+
+/** Tooltip mit Zeitspanne des Topfs und allen sichtbaren Reihen darunter. */
+function tooltip(params, reihen, raster, achsen, xWert = null, cfg = {}) {
   const liste = Array.isArray(params) ? params : [params];
   if (!liste.length) return '';
-  const t = liste[0].value?.[0] ?? liste[0].axisValue;
+  const achsWert = Number(liste[0].axisValue);
+  const t = xWert && liste[0].axisValue !== undefined && Number.isFinite(achsWert) ? achsWert : liste[0].value?.[0] ?? liste[0].axisValue;
   let kopf;
   if (xWert) {
-    kopf = wertText(t, { ...xWert, decimals: xWert.decimals ?? 2 });
+    kopf = wertText(t, { ...xWert, decimals: xWert.tooltip_decimals ?? xWert.decimals ?? 2 });
   } else {
     const von = new Date(t);
     const bis = new Date(naechsterTopf(+von, raster));
@@ -795,13 +816,21 @@ function tooltip(params, reihen, raster, achsen, xWert = null) {
         + `${bis.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
   }
 
-  const zeilen = liste.filter((p) => p.value?.[1] !== null && p.value?.[1] !== undefined).map((p) => {
-    const s = reihen.find((r) => (r.legend_group || r.name || r.key) === p.seriesName);
-    const einheit = s?.einheit ?? achsen[s?.y_axis || 0]?.unit ?? '';
-    const punkt = `<span style="display:inline-block;margin-right:6px;border-radius:50%;width:9px;height:9px;background:${p.color}"></span>`;
+  const x = typeof t === 'number' ? t : +new Date(t);
+  const zeilen = reihen.filter((s) => !s.versteckt).map((s) => {
+    // Was ECharts für diese Reihe meldet, gilt – sonst selbst ablesen
+    const treffer = xWert ? null : liste.find((p) => p.seriesId === (s.name || s.key) && p.value?.[0] === t);
+    const wert = treffer ? treffer.value?.[1] : valueAt(s.punkte, x, xWert ? null : raster.ms);
+    if (wert === null || wert === undefined) return '';
+    const einheit = s.einheit ?? achsen[s.y_axis || 0]?.unit ?? '';
+    const punkt = `<span style="display:inline-block;margin-right:6px;border-radius:50%;width:9px;height:9px;background:${html(s.farbe)}"></span>`;
+    const text = typeof s.format === 'function' ? s.format(wert) : `${nf(Math.abs(wert), s.decimals ?? 2)} ${einheit}`;
     return `<div style="display:flex;gap:10px;justify-content:space-between">
-      <span>${punkt}${p.seriesName}</span><b>${nf(Math.abs(p.value[1]), s?.decimals ?? 2)} ${einheit}</b></div>`;
+      <span>${punkt}${html(s.legend_group || s.name || s.key)}</span><b>${html(text)}</b></div>`;
   });
+  // Eigene Zeile neben dem Kopf, etwa die Zeit an dieser Stelle
+  const neben = typeof cfg.tooltip_note === 'function' ? cfg.tooltip_note(t) : '';
+  if (neben) kopf = `<span style="display:flex;gap:14px;justify-content:space-between"><span>${kopf}</span><span style="font-weight:400;opacity:.75">${html(neben)}</span></span>`;
   return `<div style="font-weight:600;margin-bottom:4px">${kopf}</div>${zeilen.join('')}`;
 }
 
@@ -816,7 +845,7 @@ export class Diagramm {
   #cfg = {}; #reihen = []; #aus = new Set(); #seq = 0; #ro = null; #fs = null; #heimat = null;
   #voll = false; #zoomAn = false; #ausserhalb = null;
   #pickerAb = null; #pickerRange = null; #picker = null; #fsPicker = null;
-  #schema = null; #schemaNeu = null;
+  #schema = null; #schemaNeu = null; #weg = null;
 
   /**
    * @param {Element} host      Element, in das gezeichnet wird
@@ -846,20 +875,31 @@ export class Diagramm {
         <div class="dg_tools"></div>
       </div>
       <div class="dg_legend dg_top"></div>
+      <div class="dg_data dg_data_top" hidden></div>
       <div class="dg_plot"><div class="dg_legend dg_inner" hidden></div></div>
       <div class="dg_legend dg_bottom"></div>
+      <div class="dg_data dg_data_bottom" hidden></div>
       <div class="dg_note"></div>`;
     const q = (s) => el.querySelector(s);
     this.#els = {
       head: q('.dg_head'), title: q('.dg_title'), tools: q('.dg_tools'),
       top: q('.dg_top'), inner: q('.dg_inner'), bottom: q('.dg_bottom'),
       plot: q('.dg_plot'), note: q('.dg_note'),
+      dataTop: q('.dg_data_top'), dataBottom: q('.dg_data_bottom'),
     };
     this.#griff = this.#renderer.mount(this.#els.plot);
 
     el.addEventListener('click', () => this.#zoom(true));
-    this.#ausserhalb = (e) => { if (!e.composedPath().includes(el)) this.#zoom(false); };
+    // Daneben getippt: Zoomen aus, Tooltip weg. Im Tooltip selbst nicht – der lässt sich scrollen
+    this.#ausserhalb = (e) => {
+      const weg = e.composedPath();
+      if (!weg.includes(el)) this.#zoom(false);
+      if (!weg.includes(this.#els.plot) && !weg.some((x) => x.classList?.contains('dg_tips'))) this.hideTooltip();
+    };
     window.addEventListener('pointerdown', this.#ausserhalb);
+    // Seite gewechselt oder verlassen: Der Tooltip hängt am <body> und bliebe sonst über der nächsten Ansicht stehen
+    this.#weg = () => this.hideTooltip();
+    for (const name of ['popstate', 'pagehide', 'hashchange']) window.addEventListener(name, this.#weg);
 
     // Jede Größenänderung erreicht den Renderer – das ist der Unterschied
     // zwischen „Vollbild sieht richtig aus“ und „Diagramm klebt oben“.
@@ -867,6 +907,8 @@ export class Diagramm {
       // Beim Umzug in den Dialog ist die Fläche kurz 0 – dann nicht messen,
       // sonst merkt sich ECharts die Null.
       if (e?.contentRect?.height > 0) this.#renderer.resize?.(this.#griff);
+      // Ausgeblendet oder aus der Seite genommen
+      else if (!this.#host.isConnected || !this.#host.offsetParent) this.hideTooltip();
     });
     this.#ro.observe(this.#els.plot);
 
@@ -883,6 +925,8 @@ export class Diagramm {
   setConfig(cfg) {
     this.#cfg = parseConfig(cfg);
     this.#aus.clear();
+    // `hidden: true` an einer Reihe: erst einmal ausgeblendet, in der Legende steht sie
+    for (const x of this.#cfg.series ?? []) if (x.hidden) this.#aus.add(x.legend_group || x.name || (x.key ?? x.entity));
     this.#kopf();
     this.#anPicker();
     // Hängt es an einem Picker, kommt der Zeitraum von dort – und mit ihm
@@ -984,8 +1028,18 @@ export class Diagramm {
   /** Die Zeicheninstanz selbst, sofern der Renderer sie herausgibt. */
   get instance() { return this.#renderer.instance?.(this.#griff) ?? null; }
 
+  /** Tooltip und Fadenkreuz ausblenden. */
+  hideTooltip() { this.#renderer.hideTip?.(this.#griff); return this; }
+
+  /** Namen der Reihen, die gerade zu sehen sind. */
+  get visible() {
+    return [...new Set(this.#reihen.map((x) => x.legend_group || x.name || x.key))].filter((n) => !this.#aus.has(n));
+  }
+
   destroy() {
     this.#seq += 1;
+    this.hideTooltip();
+    for (const name of ['popstate', 'pagehide', 'hashchange']) window.removeEventListener(name, this.#weg);
     this.#ro?.disconnect();
     this.#schema?.removeEventListener?.('change', this.#schemaNeu);
     if (this.#ausserhalb) window.removeEventListener('pointerdown', this.#ausserhalb);
@@ -1014,7 +1068,7 @@ export class Diagramm {
     this.#els.title.textContent = cfg.title ?? '';
     this.#els.tools.replaceChildren();
     // Platzhalter für die Chips – Farbe und Inhalt kommen mit den Daten
-    for (const _ of this.#chipsAus(cfg)) {
+    if (this.#datenZiel(cfg) === 'head') for (const _ of this.#chipsAus(cfg)) {
       const chip = document.createElement('span');
       chip.className = 'dg_chip';
       chip.hidden = true;
@@ -1057,14 +1111,65 @@ export class Diagramm {
     return (Array.isArray(roh) ? roh : roh ? [roh] : []).filter(Boolean);
   }
 
+  /**
+   * Wohin die Chips gehören: 'head' (neben den Titel, wie immer), 'top' oder 'bottom' (über bzw. unter der
+   * Zeichenfläche). Nach Reihen gruppiert (`chips_layout: 'series'`) ist im Kopf kein Platz – dann unten.
+   */
+  #datenZiel(cfg) {
+    const wo = cfg.chips_position;
+    if (wo === 'top' || wo === 'bottom') return wo;
+    return cfg.chips_layout === 'series' ? 'bottom' : 'head';
+  }
+
+  /** Zeilen für die Chips außerhalb des Kopfs → je Chip sein Element (null: seine Reihe ist ausgeblendet) */
+  #datenZeilen(defs) {
+    const ziel = this.#datenZiel(this.#cfg);
+    for (const box of [this.#els.dataTop, this.#els.dataBottom]) { box.replaceChildren(); box.hidden = true; }
+    if (ziel === 'head') return [...this.#els.tools.querySelectorAll('.dg_chip')];
+    const box = ziel === 'top' ? this.#els.dataTop : this.#els.dataBottom;
+    const gruppiert = this.#cfg.chips_layout === 'series';
+    const zeilen = new Map();
+    const zeile = (reihe) => {
+      if (zeilen.has(reihe)) return zeilen.get(reihe);
+      const el = document.createElement('div');
+      el.className = 'dg_row';
+      if (reihe) {
+        el.style.setProperty('--dg-chip-color', reihe.farbe);
+        const ico = document.createElement('span');
+        ico.className = 'dg_row_icon';
+        ico.title = reihe.name ?? reihe.key;
+        ico.innerHTML = reihe.icon ?? `<span class="dg_dot" style="background:${html(reihe.farbe)}"></span>`;
+        el.append(ico);
+      }
+      box.append(el);
+      zeilen.set(reihe, el);
+      return el;
+    };
+    // Reihenfolge der Reihen, nicht die der Chips
+    if (gruppiert) for (const x of this.#reihen) if (!x.versteckt && defs.some((c) => c.key === x.key)) zeile(x);
+    const out = defs.map((c) => {
+      const reihe = this.#reihen.find((x) => x.key === c.key);
+      if (reihe?.versteckt) return null;
+      const chip = document.createElement('span');
+      chip.className = 'dg_chip';
+      chip.hidden = true;
+      zeile(gruppiert ? reihe ?? null : null).append(chip);
+      return chip;
+    });
+    box.hidden = !box.children.length;
+    return out;
+  }
+
   #chips(zeilen, start, end, achsen) {
     const defs = this.#chipsAus(this.#cfg);
-    const knoten = [...this.#els.tools.querySelectorAll('.dg_chip')];
+    const knoten = this.#datenZeilen(defs);
     defs.forEach((c, i) => {
       const el = knoten[i];
       if (!el) return;
-      const wert = c.value !== undefined ? Number(c.value) : this.#chipWert(c, zeilen);
+      const fertig = c.text !== undefined && c.text !== null;       // schon formatiert, z. B. „5:33 /km“
+      const wert = fertig ? 0 : c.value !== undefined ? Number(c.value) : this.#chipWert(c, zeilen);
       if (wert === null || !Number.isFinite(wert)) { el.hidden = true; return; }
+      if (c.title) el.title = c.title;
       // Ohne eigene Angabe trägt ein Chip die Farbe der Reihe, zu der er
       // gehört – ein Chip zum Netzbezug soll aussehen wie der Netzbezug.
       const reihe = this.#reihen.find((r) => r.key === c.key);
@@ -1077,7 +1182,7 @@ export class Diagramm {
       // es nicht. Was hier hineingeht, schreibt die Konfiguration; käme es
       // aus den Daten, müsste der Aufrufer es vorher entschärfen.
       el.innerHTML = (c.label ? `<span class="dg_chip_label">${c.label}</span>` : '')
-        + `${html(nf(wert, c.decimals ?? 2))}${einheit ? ` ${html(einheit)}` : ''}`;
+        + (fertig ? html(c.text) : `${html(nf(wert, c.decimals ?? 2))}${einheit ? ` ${html(einheit)}` : ''}`);
     });
   }
 
@@ -1150,10 +1255,12 @@ export class Diagramm {
     this.#els.inner.hidden = true;
     if (cfg?.hidden) return;
 
-    const pos = cfg?.position ?? 'top-right';
+    const chips = cfg?.style === 'chips';
+    const pos = cfg?.position ?? (chips ? 'top-left' : 'top-right');
     const innen = pos.startsWith('inner');
     const ziel = innen ? this.#els.inner : pos.includes('bottom') ? this.#els.bottom : this.#els.top;
     ziel.dataset.pos = pos;
+    for (const el of [this.#els.top, this.#els.inner, this.#els.bottom]) el.classList.toggle('dg_chips', chips && el === ziel);
     if (innen) this.#els.inner.hidden = false;
 
     const gesehen = new Set();
@@ -1165,10 +1272,16 @@ export class Diagramm {
       item.type = 'button';
       item.className = 'dg_item';
       item.setAttribute('aria-pressed', String(!this.#aus.has(name)));
-      item.innerHTML = `<span class="dg_dot" style="background:${html(s.farbe)}"></span>${html(name)}`;
+      item.style.setProperty('--dg-chip-color', s.farbe);
+      item.dataset.key = s.key;
+      item.innerHTML = `${chips && s.icon ? s.icon : `<span class="dg_dot" style="background:${html(s.farbe)}"></span>`}${html(name)}`;
       item.addEventListener('click', () => {
-        if (this.#aus.has(name)) this.#aus.delete(name); else this.#aus.add(name);
+        const an = this.#aus.has(name);
+        // `min_visible`: so viele bleiben mindestens an
+        if (!an && this.visible.length <= (cfg?.min_visible ?? 0)) return;
+        if (an) this.#aus.delete(name); else this.#aus.add(name);
         this.refresh();
+        this.#host.dispatchEvent(new CustomEvent('dg:legend', { bubbles: true, detail: { name, key: s.key, on: an, visible: this.visible } }));
       });
       ziel.appendChild(item);
     }

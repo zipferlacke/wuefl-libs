@@ -149,6 +149,53 @@
 .dg_item[aria-pressed="false"] { opacity: .35; text-decoration: line-through; }
 .dg_dot { border-radius: 50%; flex-shrink: 0; height: 10px; width: 10px; }
 
+/* Legende als Chips (`legend.style: 'chips'`): in der Farbe ihrer Kurve, zugleich Schalter. Passt sie nicht in eine
+   Zeile, lässt sie sich im Vollbild wischen, sonst bricht sie um. */
+.dg_legend.dg_chips {
+  gap: 6px;
+
+  .dg_item {
+    --_c: var(--dg-chip-color, currentColor);
+    background: color-mix(in srgb, var(--_c) 12%, transparent);
+    border: 1.5px solid var(--_c);
+    border-radius: 999px;
+    color: var(--_c);
+    flex-shrink: 0;
+    font-size: var(--dg-chip-size, .8125rem);
+    font-weight: 600;
+    gap: 4px;
+    line-height: 1.4;
+    padding: 3px 10px;
+    white-space: nowrap;
+
+    &[aria-pressed="false"] {
+      background: none;
+      border-color: var(--dg-line, light-dark(#d4d6d9, #3a3f46));
+      color: var(--dg-text-soft, light-dark(#5f6368, #a5a8ad));
+      opacity: 1;
+      text-decoration: none;
+    }
+    &:focus-visible { outline: 2px solid var(--_c); outline-offset: 2px; }
+  }
+}
+.dg_fs > .dg > .dg_legend.dg_chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+
+/* Werte über oder unter der Zeichenfläche (`chips_position`), mit `chips_layout: 'series'` je Kurve eine Zeile */
+.dg_data {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 5px 18px;
+  padding: 4px 16px 8px;
+
+  &[hidden] { display: none; }
+  .dg_row { align-items: center; display: flex; flex-wrap: wrap; gap: 4px; }
+  .dg_row_icon { color: var(--dg-chip-color); display: inline-flex; justify-content: center; min-width: 20px; }
+  .dg_chip { border: 0; border-radius: 7px; color: inherit; font-size: var(--dg-data-size, .8125rem); padding: 2px 7px; }
+  .dg_chip_label { color: var(--_c); opacity: 1; }
+}
+.dg:not(.dg_fs > .dg) > .dg_data { flex-direction: column; }
+
 /* ── Zeichenfläche ────────────────────────────────────────────────────────── */
 
 .dg_plot {
@@ -201,6 +248,7 @@
 .dg_fs > .dg.dg_nackt { background: var(--dg-bg, light-dark(#fff, #1c1f24)); border: 0; }
 .dg_fs > .dg.dg_eng > .dg_head { padding: 12px 16px 0; }
 .dg_fs > .dg.dg_eng > .dg_legend { padding: 6px 16px; }
+.dg_fs > .dg.dg_eng > .dg_data { padding: 4px 16px 10px; }
 .dg_fs > .dg.dg_eng > .dg_plot { padding: 0 8px 12px; }
 .dg_fs > .dg.dg_eng > .dg_note { padding: 4px 16px 8px; }
 .dg_fs > .dg .dg_plot { padding-bottom: 12px; }
@@ -336,6 +384,7 @@
 /* Ohne Innenabstand (padding: false, ohne Angabe bei card: false). */
 .dg.dg_eng > .dg_head { padding: 0 0 4px; }
 .dg.dg_eng > .dg_legend { padding: 4px 0; }
+.dg.dg_eng > .dg_data { padding: 4px 0; }
 .dg.dg_eng > .dg_plot { padding: 0; }
 .dg.dg_eng > .dg_note { padding: 4px 0 0; }
 
